@@ -1,0 +1,44 @@
+[project]
+name = "ai-search-agent"
+version = "0.1.0"
+description = "AI agent tư vấn luật lao động Việt Nam (RAG + tools)"
+readme = "README.md"
+authors = [
+    { name = "Long Do Ngoc", email = "longdn16@fpt.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.12.0",
+    "docling>=2.155.0",
+    "fastapi[standard]>=0.165.0",
+    "mcp[cli]>=2.3.0",
+    "pydantic-settings>=2.16.4",
+    "pymupdf>=2.2",
+    "python-dotenv>=1.2.4",
+    "qdrant-client>=1.20.0",
+    "sentence-transformers>=6.3.0",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+torchvision = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
