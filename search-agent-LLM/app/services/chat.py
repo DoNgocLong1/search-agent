@@ -18,9 +18,8 @@ def parse_llm_chat_output(text: str) -> AnswerResponse:
 
 
 async def sendQuestion(question: str) -> AnswerResponse:
-    msg = await get_pipeline().parse(question, [], AnswerResponse)
-    if msg.parsed_output is None:
-        raise ValueError(
-            f"LLM không trả về output hợp lệ (stop_reason={msg.stop_reason})"
-        )
-    return msg.parsed_output
+    answer, cited = await get_pipeline().answer(question)
+    return AnswerResponse(
+        content=answer,
+        source="\n".join(f"[{s['id']}] {s['title']} - {s['url']}" for s in cited),
+    )

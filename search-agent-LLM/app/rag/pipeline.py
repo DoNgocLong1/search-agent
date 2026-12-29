@@ -1,80 +1,36 @@
-"""Workflow: viết lại câu hỏi → tìm → trả lời."""
+"""Workflow: che PII → agent tự tìm kiếm (tool search) → trả lời kèm nguồn."""
 
-import logging
 from collections.abc import AsyncIterator
 from functools import lru_cache
 
-from anthropic import APIError
-from anthropic.types import Message, MessageParam, ParsedMessage, ToolParam
-from pydantic import BaseModel
+from anthropic.types import MessageParam
 
+from app.agent.tools.search import get_search_tool
 from app.config import get_settings
 from app.llm.client import LLMClient
-from app.rag.generator import Generator, load_prompt
-from app.rag.retriever import Retriever, get_retriever
+from app.rag.generator import Generator
 from app.safety.pii import mask_pii
-
-logger = logging.getLogger(__name__)
 
 
 class Pipeline:
-    def __init__(self, retriever: Retriever, generator: Generator):
-        self.retriever = retriever
+    def __init__(self, generator: Generator):
         self.generator = generator
-        self.rewrite_promps = load_prompt("rewrite_v1")
-
-    async def rewrite(self, question: str, history: list[MessageParam]) -> str:
-        # TODO: dùng LLM viết lại câu hỏi (bổ sung ngữ cảnh hội thoại, chuẩn hóa thuật ngữ)
-        if len(history) == 0:
-            return question.strip()
-        convo = "\n".join(
-            f"{'Người dùng' if m['role'] == 'user' else 'Trợ lý'}: {str(m['content'])[:500]}"
-            for m in history[-4:]
-        )
-        try:
-            response = await self.generator.llm.create(
-                system=self.rewrite_promps,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": f"<lich_su>\n{convo}\n</lich_su>\n\nCâu hỏi mới: {question}",
-                    }
-                ],
-                tools=[],
-            )
-            rewriten = "".join(
-                content.text for content in response.content if content.type == "text"
-            ).strip()
-            print(f"history: {history}")
-            print(f"rewriten: {rewriten}")
-            return rewriten if rewriten else question
-
-        except APIError:
-            logger.warning("Viết lại câu hỏi thất bại, dùng câu hỏi gốc", exc_info=True)
-            return question
 
     async def stream(
         self, question: str, history: list[MessageParam]
     ) -> AsyncIterator[str]:
-        question = mask_pii(question)
-        chunks = self.retriever.search(await self.rewrite(question, history))
-        async for text in self.generator.stream(question, chunks, history):
+        async for text in self.generator.stream(mask_pii(question), history):
             yield text
 
-    async def create(self, question: str, tools: list[ToolParam]) -> Message:
-        question = mask_pii(question)
-        chunks = self.retriever.search(await self.rewrite(question, []))
-        return await self.generator.create(question, chunks, tools)
-
-    async def parse[T: BaseModel](
-        self, question: str, tools: list[ToolParam], output_format: type[T]
-    ) -> ParsedMessage[T]:
-        question = mask_pii(question)
-        chunks = self.retriever.search(await self.rewrite(question, []))
-        return await self.generator.parse(question, chunks, tools, output_format)
+    async def answer(
+        self, question: str, history: list[MessageParam] | None = None
+    ) -> tuple[str, list[dict]]:
+        return await self.generator.answer(mask_pii(question), history or [])
 
 
 @lru_cache
 def get_pipeline() -> Pipeline:
     settings = get_settings()
-    return Pipeline(get_retriever(), Generator(LLMClient(settings)))
+    return Pipeline(
+        Generator(LLMClient(settings), get_search_tool(), settings.max_agent_steps)
+    )

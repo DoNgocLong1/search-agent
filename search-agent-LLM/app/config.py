@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-m3"
     top_k: int = 5
 
+    # Web search
+    serper_api_key: str = ""
+    youtube_api_key: str = ""  # để trống = tìm YouTube qua Serper (site:youtube.com)
+    search_timeout: float = 15.0
+
     # Agent
     max_agent_steps: int = 5
 

@@ -3,7 +3,12 @@
 import logging
 
 from anthropic import AsyncAnthropic, omit
-from anthropic.types import MessageParam, ParsedMessage, ToolParam
+from anthropic.types import (
+    MessageParam,
+    ParsedMessage,
+    ToolChoiceParam,
+    ToolParam,
+)
 from pydantic import BaseModel
 
 from app.config import Settings
@@ -34,6 +39,7 @@ class LLMClient:
         messages: list[MessageParam],
         tools: list[ToolParam],
         max_tokens: int | None = None,
+        tool_choice: ToolChoiceParam | None = None,
     ):
         max_tokens = self._max_tokens(max_tokens)
         resp = await self.client.messages.create(
@@ -42,6 +48,7 @@ class LLMClient:
             system=system,
             messages=messages,
             tools=tools,
+            tool_choice=tool_choice or omit,
         )
         self._warn_if_truncated(resp.stop_reason, max_tokens)
         return resp
@@ -72,6 +79,7 @@ class LLMClient:
         messages: list[MessageParam],
         max_tokens: int | None = None,
         tools: list[ToolParam] | None = None,
+        tool_choice: ToolChoiceParam | None = None,
     ):
         """Dùng khi cần stream câu trả lời từ Claude (vd. /ask qua SSE)."""
         max_tokens = self._max_tokens(max_tokens)
@@ -81,4 +89,5 @@ class LLMClient:
             system=system,
             messages=messages,
             tools=tools or omit,
+            tool_choice=tool_choice or omit,
         )

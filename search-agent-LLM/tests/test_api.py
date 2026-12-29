@@ -7,7 +7,7 @@ from app.rag.pipeline import get_pipeline
 
 
 class FakePipeline:
-    async def stream(self, question: str):
+    async def stream(self, question: str, history: list):
         for part in ["Theo ", "Điều 46 [1]:\n\n- ý một\n- ý hai"]:
             yield part
 
