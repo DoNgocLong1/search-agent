@@ -69,6 +69,7 @@ class SearchTool:
         )
         resp.raise_for_status()
         platform = source.capitalize() if source != "web" else "Web"
+        print(f"resp.json(): ${resp.json()}")
         return [
             {
                 "platform": platform,

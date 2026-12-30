@@ -12,15 +12,22 @@ const base = (size: number) => ({
   'aria-hidden': true,
 })
 
-export const ScaleIcon = ({ size = 20 }: IconProps) => (
+export const SearchIcon = ({ size = 20 }: IconProps) => (
   <svg {...base(size)}>
-    <path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0L5 7zM19 7l-3 7a3 3 0 0 0 6 0l-3-7z" />
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </svg>
+)
+
+export const SparkIcon = ({ size = 20 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.5 2.5M15.2 15.2l2.5 2.5M6.3 17.7l2.5-2.5M15.2 8.8l2.5-2.5" />
   </svg>
 )
 
 export const SendIcon = ({ size = 20 }: IconProps) => (
   <svg {...base(size)}>
-    <path d="M5 12h14M13 6l6 6-6 6" />
+    <path d="M12 19V5M6 11l6-6 6 6" />
   </svg>
 )
 
@@ -30,9 +37,9 @@ export const StopIcon = ({ size = 16 }: IconProps) => (
   </svg>
 )
 
-export const RefreshIcon = ({ size = 18 }: IconProps) => (
+export const PlusIcon = ({ size = 18 }: IconProps) => (
   <svg {...base(size)}>
-    <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5" />
+    <path d="M12 5v14M5 12h14" />
   </svg>
 )
 
@@ -49,21 +56,26 @@ export const CheckIcon = ({ size = 14 }: IconProps) => (
   </svg>
 )
 
-export const WalletIcon = ({ size = 18 }: IconProps) => (
+export const ShareIcon = ({ size = 14 }: IconProps) => (
   <svg {...base(size)}>
-    <path d="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01" />
+    <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
   </svg>
 )
 
-export const ClockIcon = ({ size = 18 }: IconProps) => (
+export const ArrowDownIcon = ({ size = 18 }: IconProps) => (
   <svg {...base(size)}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3 2" />
+    <path d="M12 5v14M6 13l6 6 6-6" />
   </svg>
 )
 
-export const DocIcon = ({ size = 18 }: IconProps) => (
+export const ExternalIcon =({ size = 14 }: IconProps) => (
   <svg {...base(size)}>
-    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6zM14 3v6h6M8 13h8M8 17h5" />
+    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </svg>
+)
+
+export const LinkIcon = ({ size = 14 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
   </svg>
 )
