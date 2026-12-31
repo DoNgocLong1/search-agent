@@ -23,6 +23,8 @@ type Message = {
   role: 'user' | 'assistant'
   content: string
   error?: boolean
+  // Agent đang làm gì (vd. "Đang đọc vnexpress.net"); chỉ hiển thị, không gửi vào lịch sử
+  status?: string
 }
 
 const SUGGESTIONS: { platform: PlatformId; text: string }[] = [
@@ -91,22 +93,26 @@ function ShareButton({ text }: { text: string }) {
   )
 }
 
+function AgentStatusLine({ text }: { text: string }) {
+  return (
+    <div className="searching" aria-live="polite">
+      <SearchIcon size={16} />
+      <span className="searching-text">{text}</span>
+      <span className="typing" aria-hidden>
+        <span />
+        <span />
+        <span />
+      </span>
+    </div>
+  )
+}
+
 function AssistantMessage({ message, streaming }: { message: Message; streaming: boolean }) {
   if (message.error) {
     return <div className="answer-error">{message.content}</div>
   }
   if (!message.content) {
-    return (
-      <div className="searching" aria-live="polite">
-        <SearchIcon size={16} />
-        Đang tìm kiếm nguồn
-        <span className="typing" aria-hidden>
-          <span />
-          <span />
-          <span />
-        </span>
-      </div>
-    )
+    return <AgentStatusLine text={message.status ?? 'Đang tìm kiếm nguồn'} />
   }
 
   const { body, sources } = parseAnswer(message.content)
@@ -115,6 +121,8 @@ function AssistantMessage({ message, streaming }: { message: Message; streaming:
       <div className={`answer${streaming ? ' cursor' : ''}`}>
         <Markdown text={body} sources={sources} />
       </div>
+      {/* Agent đã viết một phần rồi gọi thêm tool */}
+      {streaming && message.status && <AgentStatusLine text={message.status} />}
       <SourceList sources={sources} />
       {!streaming && (
         <div className="msg-actions">
@@ -196,7 +204,12 @@ function App() {
       await streamAsk(
         question,
         history,
-        (chunk) => updateMessage(assistantId, (m) => ({ ...m, content: m.content + chunk })),
+        {
+          // Có chữ mới thì bỏ trạng thái: chữ đang chạy đã thay cho chỉ báo
+          onChunk: (chunk) =>
+            updateMessage(assistantId, (m) => ({ ...m, content: m.content + chunk, status: undefined })),
+          onStatus: (s) => updateMessage(assistantId, (m) => ({ ...m, status: s.text })),
+        },
         controller.signal,
       )
     } catch (err) {
@@ -209,6 +222,8 @@ function App() {
         }))
       }
     } finally {
+      // Dừng giữa chừng hoặc lỗi: không để trạng thái "Đang đọc…" treo lại
+      updateMessage(assistantId, (m) => ({ ...m, status: undefined }))
       abortRef.current = null
       setStreamingId(null)
       if (!isTouch) textareaRef.current?.focus()

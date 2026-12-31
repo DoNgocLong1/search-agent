@@ -4,7 +4,9 @@ import json
 import logging
 import re
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import anthropic
 import httpx
@@ -13,6 +15,7 @@ from anthropic.types import (
     MessageParam,
     ToolChoiceParam,
     ToolResultBlockParam,
+    ToolUseBlock,
 )
 
 from app.agent.tools.search import SearchTool
@@ -25,6 +28,13 @@ PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
 
 # Trường gửi cho model; không gửi url để model không tự chép/bịa link
 MODEL_FIELDS = ("id", "platform", "title", "snippet", "published")
+
+PLATFORM_LABELS = {
+    "web": "web",
+    "facebook": "Facebook",
+    "tiktok": "tiktok",
+    "youtube": "Youtube",
+}
 
 
 def load_prompt(name: str) -> str:
@@ -62,6 +72,25 @@ class Sources:
             for n in sorted(cited_ids(answer))
             if 1 <= n <= len(self.items)
         ]
+
+
+@dataclass(frozen=True)
+class SearchStatus:
+    tool: str
+    text: str
+
+
+def describe_tool(tool_name: str, args: dict, sources: Sources) -> str:
+    if tool_name == "search":
+        where = PLATFORM_LABELS.get(str(args.get("source")), "web")
+        return f"Đang tìm trên {where}: “{args.get('query', '')}”"
+    if tool_name == "summarize":
+        url, source_id = args.get("url"), args.get("id")
+        if isinstance(source_id, int) and 1 <= source_id <= len(sources.items):
+            url = sources.items[source_id]["url"]
+        host = urlsplit(str(url or "")).hostname or "trang web"
+        return f"Đang đọc {host.removeprefix('www.')}"
+    return "Đang xử lý…"
 
 
 def format_sources(cited: list[dict]) -> str:
@@ -144,7 +173,9 @@ class Generator:
                 # block.input là dict[str, object] → mỗi handler tự kiểm tra kiểu
                 content = await handler(dict(block.input), sources)
             except (TypeError, ValueError, httpx.HTTPError, anthropic.APIError) as e:
-                logger.warning("Tool %s lỗi: %s", block.name, block.input, exc_info=True)
+                logger.warning(
+                    "Tool %s lỗi: %s", block.name, block.input, exc_info=True
+                )
                 results.append(
                     {
                         "type": "tool_result",
@@ -159,9 +190,30 @@ class Generator:
             )
         return results
 
+    async def _run_tool(
+        self, block: ToolUseBlock, sources: Sources
+    ) -> ToolResultBlockParam:
+        handlers = {"search": self._search, "summarize": self._summarize}
+        try:
+            handler = handlers.get(block.name)
+            if handler is None:
+                raise ValueError(f"Không có tool {block.name}")
+            # block.input là dict[str, object] → mỗi handler tự kiểm tra kiểu
+            content = await handler(dict(block.input), sources)
+        except (TypeError, ValueError, httpx.HTTPError, anthropic.APIError) as e:
+            logger.warning("Tool %s lỗi: %s", block.name, block.input, exc_info=True)
+            return {
+                "type": "tool_result",
+                "tool_use_id": block.id,
+                "content": f"Lỗi khi chạy tool {block.name}: {e}",
+                "is_error": True,
+            }
+
+        return {"type": "tool_result", "tool_use_id": block.id, "content": content}
+
     async def _stream_answer(
         self, question: str, history: list[MessageParam], sources: Sources
-    ) -> AsyncIterator[str]:
+    ) -> AsyncIterator[str | SearchStatus]:
         messages: list[MessageParam] = [
             *history,
             {"role": "user", "content": question},
@@ -179,18 +231,26 @@ class Generator:
             if final.stop_reason != "tool_use":
                 return
             messages.append({"role": "assistant", "content": final.content})
-            messages.append(
-                {"role": "user", "content": await self._run_tools(final, sources)}
-            )
+            results: list[ToolResultBlockParam] = []
+            for block in final.content:
+                if block.type != "tool_use":
+                    continue
+                yield SearchStatus(
+                    block.name, describe_tool(block.name, dict(block.input), sources)
+                )
+                results.append(await self._run_tool(block, sources))
+            messages.append({"role": "user", "content": results})
+            yield SearchStatus("answer", "Đang tổng hợp câu trả lời")
 
     async def stream(
         self, question: str, history: list[MessageParam]
-    ) -> AsyncIterator[str]:
+    ) -> AsyncIterator[str | SearchStatus]:
         """Stream câu trả lời, cuối cùng nối danh sách các nguồn đã trích."""
         sources = Sources()
         answer = ""
         async for text in self._stream_answer(question, history, sources):
-            answer += text
+            if isinstance(text, str):
+                answer += text
             yield text
         if footer := format_sources(sources.cited(answer)):
             yield footer
@@ -200,6 +260,10 @@ class Generator:
     ) -> tuple[str, list[dict]]:
         """Không stream: trả (câu trả lời, các nguồn đã trích)."""
         sources = Sources()
-        parts = [t async for t in self._stream_answer(question, history, sources)]
+        parts = [
+            t
+            async for t in self._stream_answer(question, history, sources)
+            if isinstance(t, str)
+        ]
         answer = "".join(parts)
         return answer, sources.cited(answer)

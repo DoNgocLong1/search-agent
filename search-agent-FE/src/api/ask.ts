@@ -3,15 +3,22 @@
  * Không dùng EventSource vì nó chỉ hỗ trợ GET.
  *
  * Định dạng server trả về:
- *   data: "<chuỗi JSON>"\n\n   (mỗi chunk text)
- *   event: done\ndata: \n\n    (kết thúc)
+ *   data: "<chuỗi JSON>"\n\n                      (mỗi chunk text)
+ *   event: status\ndata: {"tool", "text"}\n\n   (agent đang làm gì, không phải nội dung trả lời)
+ *   event: done\ndata: \n\n                       (kết thúc)
  */
 export type ChatTurn = { role: 'user' | 'assistant'; content: string }
+export type AgentStatus = { tool: string; text: string }
+
+export type StreamHandlers = {
+  onChunk: (text: string) => void
+  onStatus?: (status: AgentStatus) => void
+}
 
 export async function streamAsk(
   question: string,
   history: ChatTurn[],
-  onChunk: (text: string) => void,
+  handlers: StreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
   const res = await fetch('/api/ask', {
@@ -46,7 +53,10 @@ export async function streamAsk(
 
       if (event === 'done') return
       if (dataLines.length === 0) continue
-      onChunk(JSON.parse(dataLines.join('\n')) as string)
+      const data: unknown = JSON.parse(dataLines.join('\n'))
+      if (event === 'status') handlers.onStatus?.(data as AgentStatus)
+      else if (event === 'message') handlers.onChunk(data as string)
+      // Event khác thì bỏ qua để backend thêm event mới không làm vỡ FE
     }
   }
 }

@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from typing import Literal
 
 from anthropic.types import MessageParam
+from app.rag.generator import SearchStatus
 from app.rag.pipeline import Pipeline
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -23,9 +24,15 @@ class AskRequest(BaseModel):
     history: list[ChatMessage] = Field(default=[], max_length=20)
 
 
-async def _sse(chunks: AsyncIterator[str]) -> AsyncIterator[str]:
+async def _sse(chunks: AsyncIterator[str | SearchStatus]) -> AsyncIterator[str]:
     async for chunk in chunks:
         # Mã hóa JSON để "\n" trong text không phá định dạng SSE; FE dùng JSON.parse
+        if isinstance(chunk, SearchStatus):
+            payload = json.dumps(
+                {"tool": chunk.tool, "text": chunk.text}, ensure_ascii=False
+            )
+            yield f"event: status\ndata: {payload}\n\n"
+            continue
         yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n"
     yield "event: done\ndata: \n\n"
 

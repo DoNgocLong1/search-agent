@@ -9,7 +9,7 @@ from app.agent.tools.search import get_search_tool
 from app.agent.tools.summarize import get_summarize_tool
 from app.config import get_settings
 from app.llm.client import LLMClient
-from app.rag.generator import Generator
+from app.rag.generator import Generator, SearchStatus
 from app.safety.pii import mask_pii
 
 
@@ -19,7 +19,7 @@ class Pipeline:
 
     async def stream(
         self, question: str, history: list[MessageParam]
-    ) -> AsyncIterator[str]:
+    ) -> AsyncIterator[str | SearchStatus]:
         async for text in self.generator.stream(mask_pii(question), history):
             yield text
 
