@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     youtube_api_key: str = ""  # để trống = tìm YouTube qua Serper (site:youtube.com)
     search_timeout: float = 15.0
 
+    # Tóm tắt văn bản
+    summarize_max_chars: int = 50_000  # văn bản dài hơn sẽ bị cắt trước khi gửi LLM
+    summarize_max_tokens: int = 4096
+    # Một số trang (vd. Wikipedia) chặn User-Agent không có thông tin liên hệ
+    fetch_user_agent: str = "ai-search-agent/0.1"
+
     # Agent
     max_agent_steps: int = 5
 

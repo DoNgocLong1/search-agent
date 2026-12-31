@@ -37,7 +37,7 @@ class LLMClient:
         self,
         system: str,
         messages: list[MessageParam],
-        tools: list[ToolParam],
+        tools: list[ToolParam] | None = None,
         max_tokens: int | None = None,
         tool_choice: ToolChoiceParam | None = None,
     ):
@@ -47,7 +47,7 @@ class LLMClient:
             max_tokens=max_tokens,
             system=system,
             messages=messages,
-            tools=tools,
+            tools=tools or omit,
             tool_choice=tool_choice or omit,
         )
         self._warn_if_truncated(resp.stop_reason, max_tokens)

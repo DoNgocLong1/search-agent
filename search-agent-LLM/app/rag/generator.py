@@ -6,6 +6,7 @@ import re
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+import anthropic
 import httpx
 from anthropic.types import (
     Message,
@@ -15,6 +16,7 @@ from anthropic.types import (
 )
 
 from app.agent.tools.search import SearchTool
+from app.agent.tools.summarize import SummarizeTool
 from app.llm.client import LLMClient
 
 logger = logging.getLogger(__name__)
@@ -75,49 +77,83 @@ class Generator:
         llm: LLMClient,
         search: SearchTool,
         max_steps: int = 5,
-        prompt_name: str = "answer_v4",
+        prompt_name: str = "answer_v5",
+        summarizer: SummarizeTool | None = None,
     ):
         self.llm = llm
         self.search = search
+        self.summarizer = summarizer
         self.max_steps = max_steps
         self.system = load_prompt(prompt_name)
+        self.tools = [SearchTool.SPEC] + ([SummarizeTool.SPEC] if summarizer else [])
 
     def _tool_choice(self, step: int) -> ToolChoiceParam:
         # Vòng cuối cấm gọi tool để model trả lời bằng những gì đã tìm được
         return {"type": "none"} if step == self.max_steps - 1 else {"type": "auto"}
 
+    async def _search(self, args: dict, sources: Sources) -> str:
+        query, source = args.get("query"), args.get("source")
+        if not isinstance(query, str) or not isinstance(source, str):
+            raise TypeError("Cần query và source dạng chuỗi")
+        found = sources.add(await self.search.run(query, source))
+        if not found:
+            return "Không có kết quả."
+        return json.dumps(
+            [{k: r[k] for k in MODEL_FIELDS} for r in found], ensure_ascii=False
+        )
+
+    async def _summarize(self, args: dict, sources: Sources) -> str:
+        if self.summarizer is None:
+            raise ValueError("Tool summarize chưa được bật")
+        source_id, url = args.get("id"), args.get("url")
+        if isinstance(source_id, int) and 1 <= source_id <= len(sources.items):
+            url = sources.items[source_id - 1]["url"]
+        elif not isinstance(url, str) or not url:
+            raise ValueError("Cần id của kết quả search hoặc url")
+        focus, length = args.get("focus", ""), args.get("length", "medium")
+        if not isinstance(focus, str) or not isinstance(length, str):
+            raise TypeError("focus và length phải là chuỗi")
+        result = await self.summarizer.run(url=url, focus=focus, length=length)
+        # Link người dùng đưa cũng được đánh số để model trích dẫn được
+        new = {
+            "platform": "Web",
+            "title": result["title"] or url,
+            "url": url,
+            "snippet": "",
+            "published": "",
+        }
+        (src,) = sources.add([new])
+        src = {"id": src["id"], **sources.items[src["id"] - 1]}
+        return json.dumps(
+            {"id": src["id"], "title": src["title"], "summary": result["summary"]},
+            ensure_ascii=False,
+        )
+
     async def _run_tools(
         self, msg: Message, sources: Sources
     ) -> list[ToolResultBlockParam]:
+        handlers = {"search": self._search, "summarize": self._summarize}
         results: list[ToolResultBlockParam] = []
         for block in msg.content:
             if block.type != "tool_use":
                 continue
             try:
-                # block.input là dict[str, object] → kiểm tra kiểu trước khi gọi
-                query, source = block.input.get("query"), block.input.get("source")
-                if not isinstance(query, str) or not isinstance(source, str):
-                    raise TypeError("Cần query và source dạng chuỗi")
-                found = sources.add(await self.search.run(query, source))
-            except (TypeError, ValueError, httpx.HTTPError) as e:
-                logger.warning("Tool search lỗi: %s", block.input, exc_info=True)
+                handler = handlers.get(block.name)
+                if handler is None:
+                    raise ValueError(f"Không có tool {block.name}")
+                # block.input là dict[str, object] → mỗi handler tự kiểm tra kiểu
+                content = await handler(dict(block.input), sources)
+            except (TypeError, ValueError, httpx.HTTPError, anthropic.APIError) as e:
+                logger.warning("Tool %s lỗi: %s", block.name, block.input, exc_info=True)
                 results.append(
                     {
                         "type": "tool_result",
                         "tool_use_id": block.id,
-                        "content": f"Lỗi tìm kiếm: {e}",
+                        "content": f"Lỗi khi chạy tool {block.name}: {e}",
                         "is_error": True,
                     }
                 )
                 continue
-            content = (
-                json.dumps(
-                    [{k: r[k] for k in MODEL_FIELDS} for r in found],
-                    ensure_ascii=False,
-                )
-                if found
-                else "Không có kết quả."
-            )
             results.append(
                 {"type": "tool_result", "tool_use_id": block.id, "content": content}
             )
@@ -134,7 +170,7 @@ class Generator:
             async with self.llm.stream(
                 system=self.system,
                 messages=messages,
-                tools=[SearchTool.SPEC],
+                tools=self.tools,
                 tool_choice=self._tool_choice(step),
             ) as stream:
                 async for text in stream.text_stream:

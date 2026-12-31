@@ -24,6 +24,9 @@ dependencies = [
 [tool.uv]
 package = false
 
+[tool.fastapi]
+entrypoint = "app.main:app"
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]

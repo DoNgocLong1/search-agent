@@ -6,6 +6,7 @@ from functools import lru_cache
 from anthropic.types import MessageParam
 
 from app.agent.tools.search import get_search_tool
+from app.agent.tools.summarize import get_summarize_tool
 from app.config import get_settings
 from app.llm.client import LLMClient
 from app.rag.generator import Generator
@@ -32,5 +33,10 @@ class Pipeline:
 def get_pipeline() -> Pipeline:
     settings = get_settings()
     return Pipeline(
-        Generator(LLMClient(settings), get_search_tool(), settings.max_agent_steps)
+        Generator(
+            LLMClient(settings),
+            get_search_tool(),
+            settings.max_agent_steps,
+            summarizer=get_summarize_tool(),
+        )
     )
