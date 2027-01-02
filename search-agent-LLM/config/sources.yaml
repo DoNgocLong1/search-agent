@@ -1,0 +1,16 @@
+# Các báo được phép dùng cho HOT NEWS. Link ngoài các tên miền này bị từ chối.
+domains:
+  vnexpress: vnexpress.net
+  tuoitre: tuoitre.vn
+  thanhnien: thanhnien.vn
+  dantri: dantri.com.vn
+
+# RSS dự phòng, chạy tay khi cần. Một source có thể có nhiều feed.
+feeds:
+  # Không dùng tin-moi-nhat.rss của VnExpress: feed này chậm hơn các feed chuyên mục nhiều giờ
+  - { source: vnexpress, url: "https://vnexpress.net/rss/thoi-su.rss" }
+  - { source: vnexpress, url: "https://vnexpress.net/rss/the-gioi.rss" }
+  - { source: vnexpress, url: "https://vnexpress.net/rss/kinh-doanh.rss" }
+  - { source: tuoitre,   url: "https://tuoitre.vn/rss/tin-moi-nhat.rss" }
+  - { source: thanhnien, url: "https://thanhnien.vn/rss/home.rss" }
+  - { source: dantri,    url: "https://dantri.com.vn/rss/home.rss" }

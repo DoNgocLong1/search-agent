@@ -80,6 +80,61 @@ curl -N -X POST http://localhost:8001/ask \
   - Git Bash: `netstat -ano | grep :8001`
 - **`curl` trên PowerShell báo lỗi tham số:** dùng `curl.exe` thay cho `curl`, hoặc chạy lệnh trong Git Bash.
 
+## HOT NEWS
+
+Claude chạy theo lịch, tự tìm tin trên web rồi lưu bản tin qua MCP server. Phần này dùng tài khoản Claude, không dùng `ANTHROPIC_API_KEY`.
+
+### Cài đặt
+
+Cần PostgreSQL. Tạo user và database riêng (chạy `psql -U postgres`, đổi mật khẩu):
+
+```sql
+CREATE ROLE hotnews LOGIN PASSWORD 'mat_khau_cua_ban';
+CREATE DATABASE hotnews OWNER hotnews;
+```
+
+Điền `.env`. Ký tự đặc biệt trong mật khẩu phải mã hóa kiểu URL, vd. `@` thành `%40`:
+
+```
+DATABASE_URL=postgresql://hotnews:mat_khau_cua_ban@localhost:5432/hotnews
+```
+
+Tạo bảng:
+
+```bash
+uv run alembic upgrade head
+```
+
+Claude tự bật MCP server khi cần (khai báo trong `config/mcp_hot_news.json`) và tắt khi xong. Server chạy qua stdio, không mở cổng mạng nên không cần token.
+
+### MCP tools
+
+| Tool | Việc làm |
+|---|---|
+| `get_recent_topics` | Trả giờ hiện tại, `run_date` và các tin đã đăng trong 48 giờ |
+| `add_articles` | Mở từng link, lấy tiêu đề và ngày đăng từ trang báo, trả `id` hoặc lý do từ chối |
+| `save_hot_topics` | Kiểm tra và lưu bản tin; có lỗi thì không lưu gì |
+
+Server chỉ nhận link thuộc các báo trong `config/sources.yaml`, là trang bài viết và đăng trong 48 giờ.
+
+### Tạo bản tin
+
+Chạy một lượt trên Windows, mất khoảng 1-3 phút:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\hot_news.ps1
+```
+
+Script gửi `prompts/hot_news_agent_v1.md` cho Claude và chỉ cho phép tìm web cùng 3 tool trên. Nó bỏ qua biến môi trường `ANTHROPIC_API_KEY` để luôn dùng tài khoản Claude đang đăng nhập.
+
+### RSS dự phòng
+
+Khi Claude không tìm được tin, có thể nạp bài từ RSS bằng tay. Job này không được đặt lịch, và agent hiện chỉ dùng các bài do `add_articles` trả về:
+
+```bash
+uv run python -m app.jobs.collect_rss
+```
+
 ## Chạy cùng Frontend
 
 `search-agent-FE` gọi backend qua proxy `/api` → `http://localhost:8001` (xem `vite.config.ts`). Bật backend trước, sau đó chạy FE:
@@ -97,3 +152,5 @@ Backend chạy ở cổng khác thì đặt biến `VITE_API_TARGET`, vd. `VITE_
 ```bash
 uv run pytest
 ```
+
+Test cần database bị bỏ qua nếu chưa đặt `TEST_DATABASE_URL`. Biến này phải trỏ tới một database riêng, vì các bảng HOT NEWS trong đó bị xóa và tạo lại mỗi lần chạy.

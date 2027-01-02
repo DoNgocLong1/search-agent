@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0"><channel><title>Báo mẫu</title>
+<item><title><![CDATA[Bài <b>một</b> &amp; hai]]></title>
+<description><![CDATA[<a href="https://bao.vn/1"><img src="x.jpg"></a></br>Mô tả<br>ngắn.]]></description>
+<link>https://BAO.vn/1.html?utm_source=rss&amp;id=5#top</link><pubDate>Thu, 31 Dec 2026 10:49:50 +0700</pubDate></item>
+<item><title>Năm hai chữ số</title>
+<link>https://bao.vn/2.html</link><pubDate>Thu, 31 Dec 26 22:14:00 +0700</pubDate></item>
+<item><title>Trùng bài một</title>
+<link>https://bao.vn/1.html?id=5&amp;fbclid=abc</link><pubDate>Thu, 31 Dec 2026 10:49:50 +0700</pubDate></item>
+<item><link>https://bao.vn/3.html</link><pubDate>Thu, 31 Dec 2026 10:00:00 +0700</pubDate></item>
+<item><title>Thiếu link</title><pubDate>Thu, 31 Dec 2026 10:00:00 +0700</pubDate></item>
+<item><title>Thiếu ngày</title><link>https://bao.vn/4.html</link></item>
+<item><title>Ngày sai</title><link>https://bao.vn/5.html</link><pubDate>hôm qua</pubDate></item>
+<item><title>Ngày tương lai</title><link>https://bao.vn/6.html</link><pubDate>Fri, 31 Dec 2027 10:00:00 +0700</pubDate></item>
+</channel></rss>

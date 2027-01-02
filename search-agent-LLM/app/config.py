@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-m3"
     top_k: int = 5
 
+    # PostgreSQL (HOT NEWS)
+    database_url: str = ""
+
     # Web search
     serper_api_key: str = ""
     youtube_api_key: str = ""  # để trống = tìm YouTube qua Serper (site:youtube.com)
